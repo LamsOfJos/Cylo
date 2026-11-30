@@ -253,7 +253,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const pub = await Promise.race([
-        adapter.getPublicKey(),
+        adapter.connect(),
         new Promise<never>((_, reject) =>
           setTimeout(
             () =>

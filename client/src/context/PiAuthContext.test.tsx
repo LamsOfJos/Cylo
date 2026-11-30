@@ -27,6 +27,7 @@ describe("PiAuthProvider", () => {
     const piAccessToken = "pi-secret-access-token";
     window.Pi = {
       init: vi.fn(),
+      createPayment: vi.fn(),
       authenticate: vi.fn().mockResolvedValue({
         accessToken: piAccessToken,
         user: { uid: "client-uid", username: "TamperedName" },
@@ -54,7 +55,7 @@ describe("PiAuthProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("username")).toHaveTextContent("VerifiedPioneer"),
     );
-    expect(window.Pi.authenticate).toHaveBeenCalledWith(["username"], expect.any(Function));
+    expect(window.Pi.authenticate).toHaveBeenCalledWith(["username", "payments"], expect.any(Function));
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/auth/pi/verify"),
       expect.objectContaining({

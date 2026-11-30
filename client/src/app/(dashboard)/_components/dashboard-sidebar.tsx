@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   Shield,
   BarChart3,
+  WalletCards,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProfile } from "@/context/ProfileContext";
@@ -21,6 +22,7 @@ const sidebarLinks = [
   { href: "/dashboard/products", label: "Products", icon: Package },
   { href: "/dashboard/orders", label: "Orders", icon: ShoppingBag },
   { href: "/dashboard/earnings", label: "Earnings", icon: TrendingUp },
+  { href: "/dashboard/pi-settlement", label: "Pi settlement", icon: WalletCards },
   { href: "/dashboard/forecast", label: "Forecast", icon: BarChart3 },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
@@ -62,7 +64,7 @@ export function DashboardSidebar() {
           const isActive =
             link.href === "/admin"
               ? pathname.startsWith("/admin")
-              : pathname === link.href;
+              : pathname === link.href || (link.href !== "/dashboard" && pathname.startsWith(`${link.href}/`));
           return (
             <Link
               key={link.href}

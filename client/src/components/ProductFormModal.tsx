@@ -58,7 +58,7 @@ const CATEGORIES: ProductCategory[] = [
   "Livestock",
   "Other",
 ];
-const CURRENCIES: ProductCurrency[] = ["XLM", "USDC"];
+const CURRENCIES: ProductCurrency[] = ["PI", "XLM", "USDC"];
 const UNITS: ProductUnit[] = ["kg", "bag", "crate", "piece", "litre", "dozen"];
 const MAX_IMAGES = 8;
 
@@ -102,7 +102,7 @@ export default function ProductFormModal({
   const [name, setName] = useState("");
   const [category, setCategory] = useState<ProductCategory | null>(null);
   const [pricePerUnit, setPricePerUnit] = useState("");
-  const [currency, setCurrency] = useState<ProductCurrency>("XLM");
+  const [currency, setCurrency] = useState<ProductCurrency>("PI");
   const [unit, setUnit] = useState<ProductUnit>("kg");
   const [stockQuantity, setStockQuantity] = useState<string>("");
   const [description, setDescription] = useState<string>("");
@@ -149,7 +149,7 @@ export default function ProductFormModal({
     setName(initialProduct?.name ?? "");
     setCategory(initialProduct?.category ?? null);
     setPricePerUnit(initialProduct?.price_per_unit ?? "");
-    setCurrency((initialProduct?.currency as ProductCurrency) ?? "XLM");
+    setCurrency((initialProduct?.currency as ProductCurrency) ?? "PI");
     setUnit((initialProduct?.unit as ProductUnit) ?? "kg");
     setStockQuantity(initialProduct?.stock_quantity ?? "");
     setDescription(initialProduct?.description ?? "");
@@ -340,8 +340,7 @@ export default function ProductFormModal({
             {mode === "add" ? "Add Product" : "Edit Listing"}
           </DialogTitle>
           <DialogDescription>
-            Listings on Cylo can be priced in XLM or USDC and are
-            settled by the Soroban escrow when a buyer confirms receipt.
+            Pi marketplace listings can be priced in Pi for Pi checkout. Legacy XLM and USDC listings remain available in the Stellar marketplace.
           </DialogDescription>
         </DialogHeader>
 

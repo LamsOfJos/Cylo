@@ -31,6 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useCart } from "@/context/CartContext";
+import { usePiAuth } from "@/context/PiAuthContext";
+import { API_BASE_URL } from "@/lib/apiConfig";
 import type { CartGroup } from "@/types/cart";
 import { useWallet } from "@/hooks/useWallet";
 import {
@@ -88,6 +90,7 @@ export default function CartDrawer() {
     getConfirmedCart,
   } = useCart();
   const { address, connected, signAndSubmit } = useWallet();
+  const piAuth = usePiAuth();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [deliveryDeadline, setDeliveryDeadline] = useState<string>("");
@@ -99,6 +102,7 @@ export default function CartDrawer() {
   const [failedOrders, setFailedOrders] = useState<OrderFailure[]>([]);
   const [cleanupFailures, setCleanupFailures] = useState<CleanupFailure[]>([]);
   const [progressMessage, setProgressMessage] = useState<string>("");
+  const [piOrderStatus, setPiOrderStatus] = useState<string | null>(null);
   const [stockIssues, setStockIssues] = useState<StockRevalidationIssue[]>([]);
   const [groupProgress, setGroupProgress] = useState<
     Record<string, GroupStatus>
@@ -139,6 +143,7 @@ export default function CartDrawer() {
     setFailedOrders([]);
     setCleanupFailures([]);
     setProgressMessage("");
+    setPiOrderStatus(null);
     setStockIssues([]);
     setGroupProgress({});
     checkoutGroupsRef.current = null;
@@ -488,9 +493,95 @@ export default function CartDrawer() {
     }
   }
 
+  async function payWithPi() {
+    if (running) return;
+    if (!groups.length || groups.some((group) => group.currency !== "PI")) {
+      toast.error("Pi checkout requires a cart made up of Pi-priced listings.");
+      return;
+    }
+    if (!piAuth.pioneer) {
+      await piAuth.signIn();
+      toast.message("Sign in with Pi, wait for your cart to load, then start checkout again.");
+      return;
+    }
+    if (!window.Pi) {
+      toast.error("Open Agrocylo in Pi Browser to pay with Pi.");
+      return;
+    }
+    let session: { accessToken?: string } | null = null;
+    try {
+      session = JSON.parse(window.localStorage.getItem("agrocylo:pi-session") ?? "null") as { accessToken?: string } | null;
+    } catch {
+      session = null;
+    }
+    if (!session?.accessToken) {
+      toast.error("Your Pi session expired. Sign in again to continue.");
+      return;
+    }
+    const callPiApi = async <T,>(path: string, body: Record<string, unknown>): Promise<T> => {
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session!.accessToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json().catch(() => ({})) as T & { detail?: string; message?: string };
+      if (!response.ok) throw new Error(result.detail ?? result.message ?? "Pi checkout failed");
+      return result;
+    };
+
+    setRunning(true);
+    setPiOrderStatus(null);
+    setProgressMessage("Preparing your Pi order…");
+    try {
+      const intent = await callPiApi<{ intentId: string; amount: string; memo: string; metadata: Record<string, unknown> }>("/pi/payments/intent", {});
+      const amount = Number(intent.amount);
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error("The server returned an invalid Pi amount");
+      setProgressMessage("Approve the payment in Pi Browser…");
+      await new Promise<void>((resolve, reject) => {
+        window.Pi!.createPayment(
+          { amount, memo: intent.memo, metadata: intent.metadata },
+          {
+            onReadyForServerApproval: async (paymentId) => {
+              try {
+                await callPiApi(`/pi/payments/${intent.intentId}/approve`, { paymentId });
+              } catch (error) {
+                reject(error);
+              }
+            },
+            onReadyForServerCompletion: async (paymentId, txid) => {
+              try {
+                await callPiApi(`/pi/payments/${intent.intentId}/complete`, { paymentId, txid });
+                setPiOrderStatus("Pi payment confirmed. The seller will prepare your order; manual settlement is recorded after delivery is confirmed.");
+                setProgressMessage("Payment complete");
+                setRunning(false);
+                setStep(3);
+                await refreshCart();
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            },
+            onCancel: () => reject(new Error("Pi payment was cancelled")),
+            onError: (error) => reject(error instanceof Error ? error : new Error("Pi payment failed")),
+          },
+        );
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Pi checkout failed";
+      setProgressMessage(message);
+      toast.error(message);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   const groups = cart.groups;
   const empty = groups.length === 0;
-  const hasResult = successOrders.length > 0 || failedOrders.length > 0 || cleanupFailures.length > 0;
+  const hasPiOnlyCart = groups.length > 0 && groups.every((group) => group.currency === "PI");
+  const hasResult = successOrders.length > 0 || failedOrders.length > 0 || cleanupFailures.length > 0 || Boolean(piOrderStatus);
 
   return (
     <Sheet
@@ -515,8 +606,7 @@ export default function CartDrawer() {
             <StepIndicator step={step} />
           </div>
           <SheetDescription className="sr-only">
-            Review items, set a delivery deadline, and create escrow orders per
-            farmer.
+            Review your cart and pay for Pi-priced orders using Pi checkout.
           </SheetDescription>
         </SheetHeader>
 
@@ -526,6 +616,9 @@ export default function CartDrawer() {
           ) : cartError ? (
             <p className="text-destructive text-sm">{cartError}</p>
           ) : step === 3 || hasResult ? (
+            piOrderStatus ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{piOrderStatus}</div>
+            ) : (
             <Step3Result
               successOrders={successOrders}
               failedOrders={failedOrders}
@@ -537,6 +630,7 @@ export default function CartDrawer() {
               onRetryCleanup={() => void retryCleanup()}
               onRetryResolve={(txHash) => void retryResolveOrder(txHash)}
             />
+            )
           ) : empty ? (
             <EmptyCart
               onBrowse={() => {
@@ -608,12 +702,12 @@ export default function CartDrawer() {
                   Back
                 </Button>
                 <Button
-                  onClick={() => void createOrdersForCart(groups)}
+                  onClick={() => hasPiOnlyCart ? void payWithPi() : void createOrdersForCart(groups)}
                   isLoading={running}
                   disabled={running || !deliveryDeadline || hasPendingUpdates}
                   className="flex-[2]"
                 >
-                  {running ? "Signing…" : hasPendingUpdates ? "Saving cart…" : "Confirm & Create Escrow Orders"}
+                  {running ? (hasPiOnlyCart ? "Paying…" : "Signing…") : hasPendingUpdates ? "Saving cart…" : hasPiOnlyCart ? "Pay with Pi" : "Confirm & Create Escrow Orders"}
                 </Button>
               </div>
             )}

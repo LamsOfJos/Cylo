@@ -45,6 +45,16 @@ const DEFAULT_TIMEOUT = 15_000;
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 100;
 
+function getPiSessionAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const session = JSON.parse(window.localStorage.getItem("agrocylo:pi-session") ?? "null") as { accessToken?: unknown } | null;
+    return typeof session?.accessToken === "string" ? session.accessToken : null;
+  } catch {
+    return null;
+  }
+}
+
 function errorCodeFromResponse(
   parsed: { code?: unknown } | null,
   status: number,
@@ -101,7 +111,10 @@ export async function apiRequest<T>(
     ]);
 
     try {
-      const accessToken = getAccessToken();
+      // Admin APIs require the separately granted admin session. A signed-in
+      // Pioneer must not shadow that privileged token with a Pi buyer session.
+      const piSessionToken = path.startsWith("/admin/") ? null : getPiSessionAccessToken();
+      const accessToken = piSessionToken ?? getAccessToken();
       const res = await fetch(url, {
         method,
         headers: {

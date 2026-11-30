@@ -117,7 +117,10 @@ export function PiAuthProvider({
       if (!window.Pi) {
         throw new Error("Open Agrocylo in Pi Browser to sign in with Pi.");
       }
-      const auth = await window.Pi.authenticate(["username"], () => undefined);
+      let incompletePayment: unknown;
+      const auth = await window.Pi.authenticate(["username", "payments"], (payment) => {
+        incompletePayment = payment;
+      });
       const verified = await readResponse<PiSession>(
         await fetch(`${API_BASE_URL}/auth/pi/verify`, {
           method: "POST",
@@ -131,6 +134,27 @@ export function PiAuthProvider({
       };
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
       setSession(nextSession);
+      if (incompletePayment && typeof incompletePayment === "object") {
+        const payment = incompletePayment as {
+          identifier?: unknown;
+          metadata?: { intentId?: unknown };
+          transaction?: { txid?: unknown } | null;
+        };
+        if (typeof payment.identifier === "string" && typeof payment.metadata?.intentId === "string") {
+          void fetch(`${API_BASE_URL}/pi/payments/resume`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${nextSession.accessToken}`,
+            },
+            body: JSON.stringify({
+              paymentId: payment.identifier,
+              intentId: payment.metadata.intentId,
+              txid: typeof payment.transaction?.txid === "string" ? payment.transaction.txid : undefined,
+            }),
+          }).catch(() => undefined);
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pi sign-in failed");
     } finally {

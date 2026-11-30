@@ -83,7 +83,7 @@ export default function FarmerOrdersDashboard() {
     <div className="space-y-8">
       <PageHeader
         title="Orders"
-        description="Incoming orders from buyers — confirm delivery to release funds from escrow."
+        description="Incoming Stellar escrow orders. Manage Pi orders and manual settlement in Pi settlement."
       />
 
       {error ? (

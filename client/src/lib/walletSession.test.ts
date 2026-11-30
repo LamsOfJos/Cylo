@@ -23,6 +23,7 @@ function adapter(
     isAvailable: () => true,
     supportsMobile: () => true,
     mobileDeepLink: () => null,
+    connect: vi.fn().mockResolvedValue(ADDRESS),
     getPublicKey: vi.fn().mockResolvedValue(ADDRESS),
     getNetwork: vi.fn().mockResolvedValue("TESTNET"),
     signMessage,

@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { useWallet } from "@/hooks/useWallet";
 import type { CartState } from "@/types/cart";
+import { usePiAuth } from "@/context/PiAuthContext";
 import {
   getActiveCart,
   addItemToCart,
@@ -64,7 +65,9 @@ function computeGroupSubtotal(items: Array<{ quantity: string; unit_price: strin
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { address, connected, authenticated } = useWallet();
+  const { address: stellarWalletAddress, connected, authenticated } = useWallet();
+  const { pioneer } = usePiAuth();
+  const identityAuthenticated = Boolean(pioneer?.uid || (connected && stellarWalletAddress && authenticated));
 
   const [cart, setCart] = useState<CartState>({ cart_id: null, groups: [] });
   const [cartLoading, setCartLoading] = useState(false);
@@ -94,7 +97,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setPendingCount(pendingOpsRef.current);
   }, []);
 
-  const walletKey = connected && address ? address : null;
+  const walletKey = pioneer?.uid
+    ? `pi:${pioneer.uid.toLowerCase()}`
+    : connected && stellarWalletAddress
+      ? stellarWalletAddress
+      : null;
 
   const itemCount = useMemo(() => {
     return cart.groups.reduce((acc, g) => {
@@ -134,19 +141,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const next = await getActiveCart(walletKey);
         if (cancelled) return;
         if (gen !== walletGenerationRef.current) return;
-        if (walletKey !== (connected && address ? address : null)) return;
+        if (walletKey !== (pioneer?.uid ? `pi:${pioneer.uid.toLowerCase()}` : connected && stellarWalletAddress ? stellarWalletAddress : null)) return;
         setCart(next);
       } catch (err) {
         if (cancelled) return;
         if (gen !== walletGenerationRef.current) return;
-        if (walletKey !== (connected && address ? address : null)) return;
+        if (walletKey !== (pioneer?.uid ? `pi:${pioneer.uid.toLowerCase()}` : connected && stellarWalletAddress ? stellarWalletAddress : null)) return;
         setCartError(err instanceof Error ? err.message : "Failed to load cart.");
         // keep cart empty for failed load of new wallet (don't show A's cart as B's)
         setCart({ cart_id: null, groups: [] });
       } finally {
         if (cancelled) return;
         if (gen === walletGenerationRef.current) {
-          const stillCurrent = connected && address ? address : null;
+          const stillCurrent = pioneer?.uid ? `pi:${pioneer.uid.toLowerCase()}` : connected && stellarWalletAddress ? stellarWalletAddress : null;
           if (stillCurrent === walletKey) setCartLoading(false);
         }
       }
@@ -167,23 +174,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCart = useCallback(async () => {
     const gen = walletGenerationRef.current;
-    const walletAtCall = address;
-    const connectedAtCall = connected;
+    const walletAtCall = walletKey;
+    const connectedAtCall = identityAuthenticated;
     if (!walletAtCall || !connectedAtCall) return;
     setCartLoading(true);
     setCartError(null);
     try {
       const next = await getActiveCart(walletAtCall);
       if (gen !== walletGenerationRef.current) return;
-      if (walletAtCall !== address) return;
-      if (!connected) return;
+      if (walletAtCall !== walletKey) return;
+      if (!identityAuthenticated) return;
       setCart(next);
     } catch (err) {
       if (gen !== walletGenerationRef.current) return;
-      if (walletAtCall !== address) return;
+      if (walletAtCall !== walletKey) return;
       setCartError(err instanceof Error ? err.message : "Failed to load cart.");
     } finally {
-      if (gen === walletGenerationRef.current && walletAtCall === address && connected) {
+      if (gen === walletGenerationRef.current && walletAtCall === walletKey && identityAuthenticated) {
         setCartLoading(false);
       } else if (gen !== walletGenerationRef.current) {
         // stale, don't touch loading for new generation
@@ -191,11 +198,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setCartLoading(false);
       }
     }
-  }, [address, authenticated, connected]);
+  }, [walletKey, identityAuthenticated]);
 
   const getConfirmedCart = useCallback(async (): Promise<CartState | null> => {
-    const walletAtCall = address;
-    const connectedAtCall = connected;
+    const walletAtCall = walletKey;
+    const connectedAtCall = identityAuthenticated;
     const genAtCall = walletGenerationRef.current;
     if (!walletAtCall || !connectedAtCall) return null;
 
@@ -234,7 +241,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           try {
             const updated = await updateCartItemQuantity(capturedWallet, itemId, desired);
             if (capturedGen !== walletGenerationRef.current) return;
-            if (capturedWallet !== address) return;
+            if (capturedWallet !== walletKey) return;
             const stillPending = pendingDesiredRef.current.get(itemId);
             if (stillPending !== undefined && stillPending !== desired) return;
             if (opId !== operationGenerationRef.current && pendingDesiredRef.current.has(itemId)) return;
@@ -244,13 +251,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             setCartError(null);
           } catch (err) {
             if (capturedGen !== walletGenerationRef.current) return;
-            if (capturedWallet !== address) return;
+            if (capturedWallet !== walletKey) return;
             pendingDesiredRef.current.delete(itemId);
             setCartError(err instanceof Error ? err.message : "Failed to update cart item.");
             try {
               const refreshed = await getActiveCart(capturedWallet);
               if (capturedGen !== walletGenerationRef.current) return;
-              if (capturedWallet !== address) return;
+              if (capturedWallet !== walletKey) return;
               if (opId === operationGenerationRef.current) setCart(refreshed);
             } catch {
               // ignore
@@ -286,11 +293,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     // Now fetch confirmed snapshot
     if (genAtCall !== walletGenerationRef.current) return null;
-    if (walletAtCall !== address) return null;
+    if (walletAtCall !== walletKey) return null;
     try {
       const confirmed = await getActiveCart(walletAtCall);
       if (genAtCall !== walletGenerationRef.current) return null;
-      if (walletAtCall !== address) return null;
+      if (walletAtCall !== walletKey) return null;
       setCart(confirmed);
       setCartError(null);
       return confirmed;
@@ -299,7 +306,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setCartError(err instanceof Error ? err.message : "Failed to load cart.");
       return null;
     }
-  }, [address, connected, updatePendingCount]);
+  }, [walletKey, identityAuthenticated, updatePendingCount]);
 
   const flushPendingUpdates = useCallback(async () => {
     await getConfirmedCart();
@@ -311,7 +318,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await updateCartItemQuantity(walletAtCall, itemId, desiredQty);
         if (genAtCall !== walletGenerationRef.current) return;
-        if (walletAtCall !== address) return;
+        if (walletAtCall !== walletKey) return;
         const stillPending = pendingDesiredRef.current.get(itemId);
         if (stillPending !== undefined && stillPending !== desiredQty) {
           // Newer desired exists, ignore stale response
@@ -334,14 +341,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setCartError(null);
       } catch (err) {
         if (genAtCall !== walletGenerationRef.current) return;
-        if (walletAtCall !== address) return;
+        if (walletAtCall !== walletKey) return;
         pendingDesiredRef.current.delete(itemId);
         setCartError(err instanceof Error ? err.message : "Failed to update cart item.");
         // Rollback
         try {
           const refreshed = await getActiveCart(walletAtCall);
           if (genAtCall !== walletGenerationRef.current) return;
-          if (walletAtCall !== address) return;
+          if (walletAtCall !== walletKey) return;
           // Only rollback if this was latest op
           if (opId === operationGenerationRef.current) setCart(refreshed);
         } catch {
@@ -358,9 +365,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           // Check if timer exists
           if (!timersRef.current[itemId]) {
             // Trigger immediate follow-up update to converge to last requested quantity
-            const nextWallet = address;
+            const nextWallet = walletKey;
             const nextGen = walletGenerationRef.current;
-            if (nextWallet && connected && nextGen === genAtCall) {
+            if (nextWallet && identityAuthenticated && nextGen === genAtCall) {
               // Use same wallet if still same, else ignore (wallet changed)
               if (nextWallet === walletAtCall) {
                 // Increment operation generation for this follow-up
@@ -373,14 +380,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [address, connected, updatePendingCount],
+    [walletKey, identityAuthenticated, updatePendingCount],
   );
 
   const setQuantityForProduct = useCallback(
     (productId: string, quantity: number) => {
-      if (!address || !connected || !authenticated) return;
+      if (!walletKey || !identityAuthenticated) return;
       const nextQty = Math.max(0, Math.floor(quantity));
-      const walletAtCall = address;
+      const walletAtCall = walletKey;
       const genAtCall = walletGenerationRef.current;
 
       const findItem = (pid: string) => {
@@ -417,7 +424,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               try {
                 const updated = await removeCartItem(walletAtCall, itemId);
                 if (genAtCall !== walletGenerationRef.current) return;
-                if (walletAtCall !== address) return;
+                if (walletAtCall !== walletKey) return;
                 if (opId !== operationGenerationRef.current) {
                   // stale: if newer operation exists, ignore unless no pending
                   if (pendingDesiredRef.current.size > 0 || pendingAddsRef.current.size > 0) return;
@@ -429,12 +436,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 setCartError(null);
               } catch (err) {
                 if (genAtCall !== walletGenerationRef.current) return;
-                if (walletAtCall !== address) return;
+                if (walletAtCall !== walletKey) return;
                 setCartError(err instanceof Error ? err.message : "Failed to remove item.");
                 try {
                   const refreshed = await getActiveCart(walletAtCall);
                   if (genAtCall !== walletGenerationRef.current) return;
-                  if (walletAtCall !== address) return;
+                  if (walletAtCall !== walletKey) return;
                   if (opId === operationGenerationRef.current) setCart(refreshed);
                 } catch {
                   // ignore
@@ -468,7 +475,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           try {
             const updated = await addItemToCart(walletAtCall, productId, initialQty);
             if (genAtCall !== walletGenerationRef.current) return;
-            if (walletAtCall !== address) return;
+            if (walletAtCall !== walletKey) return;
             if (opId !== operationGenerationRef.current && pendingDesiredRef.current.size > 0) {
               // stale response with pending updates, check if desired changed
             }
@@ -501,7 +508,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 try {
                   const afterUpdate = await updateCartItemQuantity(walletAtCall, newItemId, finalDesired);
                   if (genAtCall !== walletGenerationRef.current) return;
-                  if (walletAtCall !== address) return;
+                  if (walletAtCall !== walletKey) return;
                   if (followOpId !== operationGenerationRef.current) {
                     // stale check
                     return;
@@ -509,7 +516,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                   setCart(afterUpdate);
                 } catch (err) {
                   if (genAtCall !== walletGenerationRef.current) return;
-                  if (walletAtCall !== address) return;
+                  if (walletAtCall !== walletKey) return;
                   setCartError(err instanceof Error ? err.message : "Failed to update cart item.");
                 } finally {
                   updatePendingCount(-1);
@@ -519,13 +526,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             setCartError(null);
           } catch (err) {
             if (genAtCall !== walletGenerationRef.current) return;
-            if (walletAtCall !== address) return;
+            if (walletAtCall !== walletKey) return;
             setCartError(err instanceof Error ? err.message : "Failed to add item.");
             // On failure, ensure we don't leave stale cart; refresh
             try {
               const refreshed = await getActiveCart(walletAtCall);
               if (genAtCall !== walletGenerationRef.current) return;
-              if (walletAtCall !== address) return;
+              if (walletAtCall !== walletKey) return;
               setCart(refreshed);
             } catch {
               // ignore
@@ -580,13 +587,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         void executeUpdate(itemId, desired, walletAtCall, genAtCall, opId);
       }, 500);
     },
-    [address, connected, executeUpdate, updatePendingCount],
+    [walletKey, identityAuthenticated, executeUpdate, updatePendingCount],
   );
 
   const removeCartItemFn = useCallback(
     async (itemId: string) => {
-      if (!address) return;
-      const walletAtCall = address;
+      if (!walletKey) return;
+      const walletAtCall = walletKey;
       const genAtCall = walletGenerationRef.current;
       const opId = ++operationGenerationRef.current;
 
@@ -605,7 +612,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         try {
           const updated = await removeCartItem(walletAtCall, itemId);
           if (genAtCall !== walletGenerationRef.current) return;
-          if (walletAtCall !== address) return;
+          if (walletAtCall !== walletKey) return;
           if (opId !== operationGenerationRef.current) {
             if (pendingDesiredRef.current.size > 0 || pendingAddsRef.current.size > 0) return;
             return;
@@ -616,12 +623,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           setCartError(null);
         } catch (err) {
           if (genAtCall !== walletGenerationRef.current) return;
-          if (walletAtCall !== address) return;
+          if (walletAtCall !== walletKey) return;
           setCartError(err instanceof Error ? err.message : "Failed to remove item.");
           try {
             const refreshed = await getActiveCart(walletAtCall);
             if (genAtCall !== walletGenerationRef.current) return;
-            if (walletAtCall !== address) return;
+            if (walletAtCall !== walletKey) return;
             if (opId === operationGenerationRef.current) setCart(refreshed);
           } catch {
             // ignore
@@ -634,12 +641,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       await promise;
       pendingPromisesRef.current.delete(promise);
     },
-    [address, updatePendingCount],
+    [walletKey, updatePendingCount],
   );
 
   const clearCartFn = useCallback(async () => {
-    if (!address) return;
-    const walletAtCall = address;
+    if (!walletKey) return;
+    const walletAtCall = walletKey;
     const genAtCall = walletGenerationRef.current;
     const opId = ++operationGenerationRef.current;
 
@@ -659,18 +666,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const updated = await clearCart(walletAtCall);
       if (genAtCall !== walletGenerationRef.current) return;
-      if (walletAtCall !== address) return;
+      if (walletAtCall !== walletKey) return;
       if (opId !== operationGenerationRef.current) return;
       setCart(updated);
       setCartError(null);
     } catch (err) {
       if (genAtCall !== walletGenerationRef.current) return;
-      if (walletAtCall !== address) return;
+      if (walletAtCall !== walletKey) return;
       setCartError(err instanceof Error ? err.message : "Failed to clear cart.");
     } finally {
       updatePendingCount(-1);
     }
-  }, [address, updatePendingCount]);
+  }, [walletKey, updatePendingCount]);
 
   const setDrawerOpenFn = useCallback((open: boolean) => {
     setDrawerOpen(open);

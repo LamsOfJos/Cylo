@@ -243,7 +243,7 @@ export async function getProductGraphData(productId: string): Promise<ProductGra
   } as ProductGraphData;
 }
 
-const ALLOWED_CURRENCIES = new Set(['USDC', 'XLM', 'EURC', 'STRK']);
+const ALLOWED_CURRENCIES = new Set(['USDC', 'XLM', 'EURC', 'STRK', 'PI']);
 
 export async function createProduct(
   farmerWallet: string,
@@ -259,7 +259,7 @@ export async function createProduct(
     throw new ApiError(
       400,
       'Bad Request',
-      `Invalid currency: ${input.currency}. Supported currencies are USDC, XLM, EURC, STRK.`
+      `Invalid currency: ${input.currency}. Supported currencies are PI, USDC, XLM, EURC, STRK.`
     );
   }
 
@@ -335,7 +335,7 @@ export async function updateProduct(
       throw new ApiError(
         400,
         'Bad Request',
-        `Invalid currency: ${input.currency}. Supported currencies are USDC, XLM, EURC, STRK.`
+        `Invalid currency: ${input.currency}. Supported currencies are PI, USDC, XLM, EURC, STRK.`
       );
     }
     data.currency = normalizedCurrency;

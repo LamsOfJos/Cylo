@@ -15,6 +15,7 @@ import { listOrdersAsBuyer } from "@/services/orderService";
 import { useEscrowContract } from "@/hooks/useEscrowContract";
 import OrderCard from "@/components/orders/OrderCard";
 import type { Order } from "@/services/stellar/contractService";
+import { PiBuyerOrders } from "@/components/pi/PiBuyerOrders";
 
 const STATUS_TABS = [
   { value: "all", label: "All" },
@@ -95,7 +96,7 @@ export default function OrdersPage() {
     <Wrapper className="pt-32 pb-20 md:pt-40">
       <PageHeader
         title="My Orders"
-        description="Escrow-backed orders you've placed on the Stellar network."
+        description="Track your marketplace purchases, delivery confirmations, and Pi orders."
       >
         <Button asChild>
           <Link href="/orders/new">
@@ -173,6 +174,7 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+      <PiBuyerOrders />
     </Wrapper>
   );
 }

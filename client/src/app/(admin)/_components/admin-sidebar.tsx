@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ShieldCheck,
   Scale,
+  WalletCards,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ const sidebarLinks = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/disputes", label: "Disputes", icon: Scale },
+  { href: "/admin/pi-settlements", label: "Pi settlements", icon: WalletCards },
 ];
 
 export function AdminSidebar() {

@@ -11,7 +11,7 @@ export type CartItem = {
 export type CartGroup = {
   farmer_wallet: string;
   farmer_name: string;
-  currency: string; // STRK / USDC
+  currency: string; // PI for Pi checkout; legacy XLM / USDC remain supported
   subtotal: string; // numeric string (already in base units per current backend logic)
   items: Array<{
     id: string;

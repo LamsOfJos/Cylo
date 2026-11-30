@@ -29,6 +29,7 @@ const envSchema = z
     RUN_WORKERS: booleanFromEnv.default(false),
     RUN_CONTRACT_WATCHER: booleanFromEnv.default(true),
     METRICS_API_KEY: z.string().default(''),
+    PI_NETWORK_API_KEY: z.string().default(''),
     SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
     ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
     INTEGRATOR_API_KEY_PEPPER: z
@@ -128,6 +129,7 @@ export const config = {
   runWorkers: env.RUN_WORKERS,
   runContractWatcher: env.RUN_CONTRACT_WATCHER,
   metricsApiKey: env.METRICS_API_KEY,
+  piNetworkApiKey: env.PI_NETWORK_API_KEY,
   integratorApiKeyPepper: env.INTEGRATOR_API_KEY_PEPPER,
   integratorMonthlyQuota: env.INTEGRATOR_MONTHLY_QUOTA,
   supabaseUrl: env.SUPABASE_URL,

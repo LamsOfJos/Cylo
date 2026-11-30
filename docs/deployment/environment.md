@@ -89,6 +89,7 @@ Validated by a Zod schema in [`server/src/config/index.ts`](../../server/src/con
 | `SUPABASE_PRODUCT_IMAGES_BUCKET` | | `product-images` | |
 | `PRODUCT_IMAGE_PLACEHOLDER_URL` | | placehold.co URL | |
 | `JWT_SECRET` | ✅ | — | API JWT signing key, HS256, ≥ 32 bytes. See rotation below. |
+| `PI_NETWORK_API_KEY` | ✅ to process Pi payments | `""` | Pi Platform server key; generate it in Pi Developers settings and store only in the backend secret manager. |
 | `REDIS_URL` | | `redis://127.0.0.1:6379` | Queues / rate limiting |
 | `RUN_WORKERS` | | `false` | Enable background workers |
 | `RUN_CONTRACT_WATCHER` | | `true` | On-chain event watcher; enabled by default so successful orders are indexed. Set `false` for explicit REST-only development. Startup fails fast when enabled without contract IDs. Freshness: `GET /health/indexer` |

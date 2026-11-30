@@ -10,6 +10,9 @@ export interface WalletAdapter {
   isAvailable(): boolean;
   /** Returns true if this adapter supports mobile browsers. */
   supportsMobile(): boolean;
+  /** Requests authorization and the account from an explicit connect action. */
+  connect(): Promise<string>;
+  /** Returns the already-authorized account without prompting for approval. */
   getPublicKey(): Promise<string>;
   getNetwork(): Promise<string>;
   /** Signs a UTF-8 authentication challenge when the wallet supports it. */
@@ -24,25 +27,29 @@ function isMobile(): boolean {
   if (typeof navigator === "undefined") return false;
   return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
 }
-  /**
-   * Interactive: asks the user to authorize this site. May open the wallet
-   * popup. Only call this from an explicit user action (Connect button).
-   */
-  connect(): Promise<string>;
-  /**
-   * Silent: returns the already-authorized public key. MUST NOT open a popup.
-   * Used by session restore and the identity poll. Throws when the site is
-   * not (or no longer) authorized / the wallet is locked.
-   */
-  getPublicKey(): Promise<string>;
-  getNetwork(): Promise<string>;
 
 // ─── Freighter adapter ──────────────────────────────────────────────────────
 
+export const FreighterAdapter: WalletAdapter = {
+  id: "freighter",
+  name: "Freighter",
+  icon: "/wallets/freighter.svg",
+
+  isAvailable() {
+    if (typeof window === "undefined") return false;
+    return !!(window.freighter ?? window.freighterApi) || !isMobile();
+  },
+
+  supportsMobile() {
+    return false;
+  },
+
+  mobileDeepLink() {
+    return null;
+  },
+
   async connect() {
     const direct = window.freighter ?? window.freighterApi ?? null;
-    // FreighterApi.getPublicKey() opens the authorization popup when the site
-    // is not yet allowed — this is the ONLY place we let that happen.
     const pub = direct
       ? await direct.getPublicKey()
       : await FreighterApi.getPublicKey();
@@ -57,9 +64,6 @@ function isMobile(): boolean {
       if (!pub) throw new Error("Freighter did not return a public key");
       return pub;
     }
-    // Never call FreighterApi.getPublicKey() here: on an un-allowed site it
-    // opens the extension popup, which made Freighter load twice (once from
-    // connect, again from the 5s identity poll).
     const api = FreighterApi as unknown as {
       isAllowed?: () => Promise<boolean>;
       getUserInfo?: () => Promise<{ publicKey?: string }>;
@@ -72,55 +76,8 @@ function isMobile(): boolean {
       if (!info?.publicKey) throw new Error("Freighter is locked");
       return info.publicKey;
     }
-    // Old extension without silent reads — allowed already, so this won't prompt.
+    if (!api.isAllowed) throw new Error("This Freighter version cannot read the account silently");
     const pub = await FreighterApi.getPublicKey();
-    if (!pub) throw new Error("Freighter did not return a public key");
-    return pub;
-  },
-export const FreighterAdapter: WalletAdapter = {
-  id: "freighter",
-  name: "Freighter",
-  icon: "/wallets/freighter.svg",
-
-  isAvailable() {
-    if (typeof window === "undefined") return false;
-    return !!(window.freighter ?? window.freighterApi) || !isMobile();
-  },
-    async connect() {
-    const sdk = (window as XBullWindow).xBullSDK;
-    if (!sdk) throw new Error("xBull wallet extension is not installed");
-    await sdk.connect({ canRequestPublicKey: true });
-    const pub = await sdk.getPublicKey();
-    if (!pub) throw new Error("xBull did not return a public key");
-    return pub;
-  },
-
-  async getPublicKey() {
-    const sdk = (window as XBullWindow).xBullSDK;
-    if (!sdk) throw new Error("xBull wallet extension is not installed");
-    // Silent read: never sdk.connect() here — that re-opens the xBull popup
-    // on every identity poll tick.
-    if (!(await sdk.isConnected())) {
-      throw new Error("xBull is not connected");
-    }
-    const pub = await sdk.getPublicKey();
-    if (!pub) throw new Error("xBull did not return a public key");
-    return pub;
-  },
-
-  supportsMobile() {
-    return false;
-  },
-
-  mobileDeepLink() {
-    return null;
-  },
-
-  async getPublicKey() {
-    const direct = window.freighter ?? window.freighterApi ?? null;
-    const pub = direct
-      ? await direct.getPublicKey()
-      : await FreighterApi.getPublicKey();
     if (!pub) throw new Error("Freighter did not return a public key");
     return pub;
   },
@@ -187,10 +144,19 @@ export const XBullAdapter: WalletAdapter = {
     return null;
   },
 
-  async getPublicKey() {
+  async connect() {
     const sdk = (window as XBullWindow).xBullSDK;
     if (!sdk) throw new Error("xBull wallet extension is not installed");
     await sdk.connect({ canRequestPublicKey: true });
+    const pub = await sdk.getPublicKey();
+    if (!pub) throw new Error("xBull did not return a public key");
+    return pub;
+  },
+
+  async getPublicKey() {
+    const sdk = (window as XBullWindow).xBullSDK;
+    if (!sdk) throw new Error("xBull wallet extension is not installed");
+    if (!(await sdk.isConnected())) throw new Error("xBull is not connected");
     const pub = await sdk.getPublicKey();
     if (!pub) throw new Error("xBull did not return a public key");
     return pub;
@@ -231,12 +197,20 @@ export const RabetAdapter: WalletAdapter = {
     return "https://rabet.io";
   },
 
-  async getPublicKey() {
+  async connect() {
     const rabet = (window as RabetWindow).rabet;
     if (!rabet) throw new Error("Rabet wallet extension is not installed");
     const result = await rabet.connect();
     if (!result.publicKey) throw new Error("Rabet did not return a public key");
     return result.publicKey;
+  },
+
+  async getPublicKey() {
+    const rabet = (window as RabetWindow).rabet;
+    if (!rabet) throw new Error("Rabet wallet extension is not installed");
+    const publicKey = await rabet.getPublicKey();
+    if (!publicKey) throw new Error("Rabet did not return a public key");
+    return publicKey;
   },
 
   async getNetwork() {
@@ -275,10 +249,18 @@ export const AlbedoAdapter: WalletAdapter = {
     return "https://albedo.io";
   },
 
-  async getPublicKey() {
+  async connect() {
     const albedo = (window as AlbedoWindow).albedo;
     if (!albedo) throw new Error("Albedo is not installed");
     const result = await albedo.connect();
+    if (!result.publicKey) throw new Error("Albedo did not return a public key");
+    return result.publicKey;
+  },
+
+  async getPublicKey() {
+    const albedo = (window as AlbedoWindow).albedo;
+    if (!albedo) throw new Error("Albedo is not installed");
+    const result = await albedo.publicKey();
     if (!result.publicKey)
       throw new Error("Albedo did not return a public key");
     return result.publicKey;
@@ -321,6 +303,14 @@ export const LOBSTRAdapter: WalletAdapter = {
 
   mobileDeepLink() {
     return "https://lobstr.co";
+  },
+
+  async connect() {
+    const lobstr = (window as LOBSTRWindow).lobstr;
+    if (!lobstr) throw new Error("LOBSTR vault extension is not installed");
+    const pub = await lobstr.getPublicKey();
+    if (!pub) throw new Error("LOBSTR did not return a public key");
+    return pub;
   },
 
   async getPublicKey() {

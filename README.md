@@ -1,8 +1,8 @@
 # AGROCYLO 🌾
 
-Agrocylo is a farmer-to-consumer marketplace. For Pi Next, the product focus is helping Pioneers discover local farm goods, contact sellers, place orders, and pay in Pi. The planned Pi integration uses Pi Authentication for sign-in and Pi Payments for checkout, with the server verifying users and payment completion.
+Agrocylo is a farmer-to-consumer marketplace. For Pi Next, Pioneers can discover local farm goods, contact sellers, place orders, and pay in Pi. Pi Authentication is verified by the backend, and Pi U2A payments are approved and completed by the server before Pi order records are created.
 
-The Pi Next app will use Pi's SDK and Platform API. Pi payments are confirmed through the app server; the Pi checkout flow does not use the repository's Stellar wallet signing or Soroban escrow contracts. Campaign investing, pooled baskets, and escrow settlement depend on those existing contracts and are outside the Pi Next marketplace scope until they have a Pi-specific design.
+Pi checkout pays Agrocylo's app wallet. It is not escrow, and the current Mainnet Pi tools do not automate seller payouts. The Pi order flow records seller fulfillment, buyer receipt, disputes, verified payout destinations, and admin-recorded manual settlements/refunds. An administrator must complete any transfer outside the app before recording its transaction ID. The Pi checkout flow does not use this repository's Stellar wallet signing or Soroban escrow contracts. Campaign investing, pooled baskets, and escrow settlement remain outside the Pi Next marketplace scope until they have a Pi-specific design.
 
 See [Pi Next scope](docs/PI_NEXT_SCOPE.md) for the cut list, retained product features, integration requirements, and official references. The repository still contains the earlier Stellar/Soroban implementation; its technical documentation describes that legacy system and should not be read as the Pi app architecture.
 
@@ -18,7 +18,7 @@ See [Pi Next scope](docs/PI_NEXT_SCOPE.md) for the cut list, retained product fe
 
 The active repository includes two Next.js clients and two API services, along with a Rust/Soroban contract suite and Stellar-specific indexing and deployment tools. For the Pi Next build, only the marketplace journeys and the services they need belong in the app runtime. The Soroban components remain in the repository as legacy code while those paths are migrated.
 
-**Configuration:** [`docs/deployment/environment.md`](docs/deployment/environment.md) documents the existing workspace. Pi-specific secrets and app configuration must be added to the relevant app's environment reference when the integration is implemented; the Pi Server API key must remain server-side.
+**Configuration:** [`docs/deployment/environment.md`](docs/deployment/environment.md) documents the existing workspace. The Pi Server API key (`PI_NETWORK_API_KEY`) belongs in the backend secret manager only.
 
 ### 🔒 Security
 

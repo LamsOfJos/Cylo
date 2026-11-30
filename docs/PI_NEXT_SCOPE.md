@@ -16,7 +16,7 @@ Pi Next accepts Pi apps built through the Developer Web Console and SoloHost app
 - Existing API, database, image storage, and deployment pieces that support those user journeys.
 - The existing server-side order and inventory rules, adapted so only a verified, completed Pi payment can mark a paid order as fulfilled.
 - Pi SDK initialization in the web app; Pi Authentication with only the scopes the product uses; backend identity verification through `GET /me`.
-- Pi User-to-App payments for buyer checkout. Keep the Pi Server API key on the backend. Verify the payment and its app/order metadata, approve and complete it server-side, and make callbacks idempotent.
+- Pi User-to-App payments for buyer checkout. Keep the Pi Server API key on the backend. Verify the payment and its app/order metadata, approve and complete it server-side, and make callbacks idempotent. U2A credits Agrocylo; it is not escrow and does not automatically pay sellers.
 - PiNet entry and links, Pi Browser and mobile layouts, and the Pi Next listing/submission assets.
 
 ## Leave out of the Pi Next runtime
@@ -34,7 +34,7 @@ This is a runtime and submission cut list, not a request to erase the repository
 ## Defer until there is a Pi-specific design
 
 - Campaign fundraising, investment baskets, investor returns, escrow, and governance. They currently depend on Soroban contract guarantees and cannot be represented as ordinary User-to-App checkout payments. Do not relabel them as Pi payments or treat a browser callback as proof of settlement.
-- Pi subscriptions, ads, notifications, App-to-User payouts, and other native features. Pi Next asks for useful Pi integration; these are optional until a concrete user flow needs them.
+- Pi subscriptions, ads, notifications, App-to-User payouts, and other native features. The current Pi docs limit A2U to Testnet, so Mainnet seller payouts use an admin-controlled manual treasury ledger until Pi enables Mainnet A2U. Buyer receipt confirmation makes an order eligible; an admin records a manual transfer only after it has been made. Disputes pause settlement, and refunds also require a verified buyer destination and a manually completed transfer.
 - A second product backend or a rewrite of the marketplace. Reuse the existing product and order services where practical, and put Pi-specific identity/payment handling behind focused adapters.
 
 ## Integration rules

@@ -209,6 +209,25 @@ export async function getActiveCart(buyerWallet: string) {
   return { cart_id: cartId, groups: groupRows(rows) };
 }
 
+/** Pi checkout snapshot: server-owned cart values only; require Pi-denominated listings. */
+export async function getPiCheckoutCart(buyerWallet: string) {
+  const cart = await prisma.cart.findFirst({
+    where: { buyerWallet, status: 'active' },
+    select: { id: true },
+  });
+  if (!cart) throw new ApiError(404, 'Not Found', 'Active cart not found');
+  const rows = await fetchCartRows(cart.id);
+  if (rows.length === 0) throw new ApiError(409, 'Conflict', 'Cart is empty');
+  const unavailable = rows.filter((row) => !row.is_available);
+  if (unavailable.length) {
+    throw new ApiError(409, 'Conflict', 'One or more cart items are no longer available');
+  }
+  if (rows.some((row) => row.currency.toUpperCase() !== 'PI')) {
+    throw new ApiError(409, 'Conflict', 'Pi checkout requires every listing in the cart to be priced in PI');
+  }
+  return { cartId: cart.id, groups: groupRows(rows) };
+}
+
 function emitCartEvent(buyerWallet: string, cartData: unknown) {
   wsManager.broadcastTo(buyerWallet, 'cart:updated', cartData);
 }

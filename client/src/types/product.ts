@@ -6,7 +6,7 @@ export type ProductCategory =
   | "Livestock"
   | "Other";
 
-export type ProductCurrency = "XLM" | "USDC";
+export type ProductCurrency = "XLM" | "USDC" | "PI";
 
 export type ProductUnit =
   | "kg"
